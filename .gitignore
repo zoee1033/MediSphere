@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+npm-debug.log*
+
+# Environment Variables
+.env
+.env.*
+!.env.example
+
+# Build & Deployment Outputs
+dist/
+build/
+.vercel/
+
+# Private Runtime Uploads
+backend/storage/
+
+# Logs & OS
+logs/
+*.log
+.DS_Store
+Thumbs.db
