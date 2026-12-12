@@ -8,6 +8,7 @@ const { objectIdSchema } = require('../validators/common.validator');
 const {
   listUsersQuerySchema,
   adminCreateUserSchema,
+  adminUpdateUserSchema,
   updateUserStatusSchema,
 } = require('../validators/users.validator');
 
@@ -49,6 +50,14 @@ router.post(
   authorize(ROLES.ADMINISTRATOR),
   validate(adminCreateUserSchema),
   usersController.createUser
+);
+
+router.patch(
+  '/:id',
+  authorize(ROLES.ADMINISTRATOR),
+  validate(idParamSchema, 'params'),
+  validate(adminUpdateUserSchema),
+  usersController.updateUser
 );
 
 router.patch(

@@ -48,6 +48,11 @@ import { AdminWorkforcePage } from './pages/admin/AdminWorkforcePage';
 import { AdminTheatresPage } from './pages/admin/AdminTheatresPage';
 import { DepartmentHeadStaffPage } from './pages/departmentHead/DepartmentHeadStaffPage';
 import { DepartmentHeadWorkloadPage } from './pages/departmentHead/DepartmentHeadWorkloadPage';
+import { DepartmentHeadDoctorsPage } from './pages/departmentHead/DepartmentHeadDoctorsPage';
+import { DepartmentHeadNursesPage } from './pages/departmentHead/DepartmentHeadNursesPage';
+import { DepartmentHeadCredentialsPage } from './pages/departmentHead/DepartmentHeadCredentialsPage';
+import { DepartmentHeadDirectoryPage } from './pages/departmentHead/DepartmentHeadDirectoryPage';
+import { ForcePasswordChangePage } from './pages/ForcePasswordChangePage';
 import { AdminAnalyticsPage } from './pages/admin/AdminAnalyticsPage';
 import { AdminSimulationPage } from './pages/admin/AdminSimulationPage';
 import { AdminReportsPage } from './pages/admin/AdminReportsPage';
@@ -68,6 +73,14 @@ export default function App() {
           <Route path="/select-role" element={<RoleSelectionPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route
+            path="/force-password-change"
+            element={
+              <ProtectedRoute allowTempPassword>
+                <ForcePasswordChangePage />
+              </ProtectedRoute>
+            }
+          />
 
           {/* Shared Authenticated Profile & Security */}
           <Route
@@ -179,6 +192,10 @@ export default function App() {
           >
             <Route index element={<Navigate to="dashboard" replace />} />
             <Route path="dashboard" element={<DepartmentHeadDashboardPage />} />
+            <Route path="doctors" element={<DepartmentHeadDoctorsPage />} />
+            <Route path="nurses" element={<DepartmentHeadNursesPage />} />
+            <Route path="credentials" element={<DepartmentHeadCredentialsPage />} />
+            <Route path="directory" element={<DepartmentHeadDirectoryPage />} />
             <Route path="staff" element={<DepartmentHeadStaffPage />} />
             <Route path="workload" element={<DepartmentHeadWorkloadPage />} />
             <Route path="schedules" element={<AdminWorkforcePage />} />

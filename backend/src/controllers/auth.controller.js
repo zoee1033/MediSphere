@@ -24,8 +24,8 @@ const updateMe = asyncHandler(async (req, res) => {
 });
 
 const changePassword = asyncHandler(async (req, res) => {
-  await authService.changeUserPassword(req.user._id, req.body, req);
-  return ApiResponse.ok(res, null, 'Password updated successfully');
+  const session = await authService.changeUserPassword(req.user._id, req.body, req);
+  return ApiResponse.ok(res, session, 'Password updated successfully');
 });
 
 const logout = asyncHandler(async (req, res) => {

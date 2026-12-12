@@ -10,6 +10,7 @@ const queueRoutes = require('./queue.routes');
 const notificationsRoutes = require('./notifications.routes');
 const clinicalRoutes = require('./clinical.routes');
 const documentsRoutes = require('./documents.routes');
+const departmentStaffRoutes = require('./departmentStaff.routes');
 const operationsRoutes = require('./operations.routes');
 const intelligenceRoutes = require('./intelligence.routes');
 const ApiResponse = require('../utils/ApiResponse');
@@ -35,6 +36,7 @@ router.get('/', (req, res) => {
         notifications: '/api/v1/notifications',
         clinical: '/api/v1/clinical',
         documents: '/api/v1/documents',
+        departmentStaff: '/api/v1/department-staff',
         operations: '/api/v1/operations',
         intelligence: '/api/v1/intelligence',
       },
@@ -54,6 +56,7 @@ router.use('/queue', queueRoutes);
 router.use('/notifications', notificationsRoutes);
 router.use('/clinical', clinicalRoutes);
 router.use('/documents', documentsRoutes);
+router.use('/department-staff', departmentStaffRoutes);
 router.use('/operations', operationsRoutes);
 router.use('/intelligence', intelligenceRoutes);
 

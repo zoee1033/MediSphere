@@ -37,6 +37,22 @@ const protect = asyncHandler(async (req, res, next) => {
     );
   }
 
+  if (user.mustChangePassword) {
+    const cleanPath = (req.originalUrl || req.url || '').split('?')[0];
+    const allowedOnboardingPaths = new Set([
+      '/api/v1/auth/me',
+      '/api/v1/auth/change-password',
+      '/api/v1/auth/logout',
+    ]);
+    if (!allowedOnboardingPaths.has(cleanPath)) {
+      throw new ApiError(
+        403,
+        'Temporary password change is required before accessing this resource.',
+        { code: 'PASSWORD_CHANGE_REQUIRED' }
+      );
+    }
+  }
+
   req.user = user;
   req.auth = decoded;
   next();

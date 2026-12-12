@@ -38,6 +38,15 @@ const adminCreateUserSchema = z.object({
     .optional(),
 });
 
+const adminUpdateUserSchema = z.object({
+  fullName: z.string().trim().min(2).max(120).optional(),
+  phone: z.string().trim().max(30).optional(),
+  departmentId: objectIdSchema.optional().nullable(),
+  designation: z.string().trim().max(120).optional(),
+  assignedWard: z.string().trim().max(80).optional(),
+  isActive: z.boolean().optional(),
+});
+
 const updateUserStatusSchema = z.object({
   isActive: z.boolean(),
   reason: z.string().trim().max(250).optional().default(''),
@@ -52,6 +61,7 @@ const listAuditLogsQuerySchema = paginationQuerySchema.extend({
 module.exports = {
   listUsersQuerySchema,
   adminCreateUserSchema,
+  adminUpdateUserSchema,
   updateUserStatusSchema,
   listAuditLogsQuerySchema,
 };

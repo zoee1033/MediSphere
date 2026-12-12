@@ -29,6 +29,23 @@ const staffSchema = new mongoose.Schema(
       maxlength: [120, 'Designation cannot exceed 120 characters'],
       default: '',
     },
+    registrationNumber: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      unique: true,
+      sparse: true,
+    },
+    qualifications: {
+      type: [String],
+      default: [],
+    },
+    yearsOfExperience: {
+      type: Number,
+      min: 0,
+      max: 70,
+      default: 0,
+    },
     assignedWard: {
       type: String,
       trim: true,

@@ -65,6 +65,10 @@ export function LoginPage() {
 
   useEffect(() => {
     if (isAuthenticated && user) {
+      if (user.mustChangePassword) {
+        navigate('/force-password-change', { replace: true });
+        return;
+      }
       const target =
         location.state?.from || getRoleById(user.role).dashboardRoute;
       navigate(target, { replace: true });
@@ -89,6 +93,10 @@ export function LoginPage() {
     setServerError('');
     try {
       const session = await login(values);
+      if (session.user?.mustChangePassword) {
+        navigate('/force-password-change', { replace: true });
+        return;
+      }
       const roleDef = getRoleById(session.user.role);
       navigate(roleDef.dashboardRoute, { replace: true });
     } catch (err) {

@@ -5,7 +5,11 @@ import { useAuth } from '../../context/AuthContext';
 import { getRoleById } from '../../config/roles';
 import { Button, Card, LoadingState } from '../ui';
 
-export function ProtectedRoute({ allowedRoles = [], children }) {
+export function ProtectedRoute({
+  allowedRoles = [],
+  allowTempPassword = false,
+  children,
+}) {
   const { user, isAuthenticated, loading } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
@@ -30,6 +34,10 @@ export function ProtectedRoute({ allowedRoles = [], children }) {
         state={{ from: location.pathname + location.search }}
       />
     );
+  }
+
+  if (user.mustChangePassword && !allowTempPassword) {
+    return <Navigate to="/force-password-change" replace />;
   }
 
   if (allowedRoles.length > 0 && !allowedRoles.includes(user.role)) {

@@ -50,6 +50,43 @@ const userSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    mustChangePassword: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    onboardingStatus: {
+      type: String,
+      enum: ['PENDING', 'COMPLETED'],
+      default: 'COMPLETED',
+      index: true,
+    },
+    tempCredentialIssuedAt: {
+      type: Date,
+      default: null,
+    },
+    tempCredentialExpiresAt: {
+      type: Date,
+      default: null,
+    },
+    tempCredentialUsedAt: {
+      type: Date,
+      default: null,
+    },
+    credentialResetCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    passwordChangedAt: {
+      type: Date,
+      default: null,
+    },
+    createdBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
   },
   {
     timestamps: true,

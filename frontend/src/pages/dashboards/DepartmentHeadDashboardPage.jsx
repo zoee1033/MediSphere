@@ -1,8 +1,17 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Building2, Users, UserCog, ShieldCheck } from 'lucide-react';
+import {
+  Building2,
+  CheckCircle2,
+  KeyRound,
+  Stethoscope,
+  UserCog,
+  UserPlus,
+  Users,
+  UserX,
+} from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { fetchUsers } from '../../services/usersService';
+import { fetchDepartmentStaffDirectory } from '../../services/departmentStaffService';
 import { PermissionsCard } from '../../components/auth/PermissionsCard';
 import {
   Badge,
@@ -20,6 +29,8 @@ export function DepartmentHeadDashboardPage() {
   const { user, profile, permissions } = useAuth();
   const navigate = useNavigate();
 
+  const [department, setDepartment] = useState(profile?.department || null);
+  const [stats, setStats] = useState(null);
   const [staffRows, setStaffRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -29,20 +40,18 @@ export function DepartmentHeadDashboardPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetchUsers({ limit: 50, search: search || undefined });
-      setStaffRows(
-        (res.data || []).filter((u) =>
-          ['doctor', 'nurse', 'receptionist', 'department_head'].includes(
-            u.role
-          )
-        )
-      );
+      const res = await fetchDepartmentStaffDirectory({
+        search: search || undefined,
+      });
+      setDepartment(res.data?.department || profile?.department || null);
+      setStats(res.data?.stats || null);
+      setStaffRows(res.data?.items || []);
     } catch (err) {
-      setError(err.message || 'Unable to load hospital staff directory.');
+      setError(err.message || 'Unable to load department staff overview.');
     } finally {
       setLoading(false);
     }
-  }, [search]);
+  }, [search, profile?.department]);
 
   useEffect(() => {
     loadDirectory();
@@ -50,13 +59,41 @@ export function DepartmentHeadDashboardPage() {
 
   const columns = [
     { key: 'fullName', label: 'Staff Member' },
-    { key: 'email', label: 'Email' },
+    {
+      key: 'employeeId',
+      label: 'Employee ID',
+      render: (row) => (
+        <span className="font-mono text-xs text-cmd-mint">
+          {row.employeeId || '—'}
+        </span>
+      ),
+    },
     {
       key: 'role',
       label: 'Role',
       render: (row) => (
-        <Badge theme="admin" variant="info">
+        <Badge theme="admin" variant={row.role === 'doctor' ? 'info' : 'default'}>
           {row.role}
+        </Badge>
+      ),
+    },
+    {
+      key: 'specialtyOrWard',
+      label: 'Specialty / Ward',
+      render: (row) =>
+        row.role === 'doctor'
+          ? row.specialization || '—'
+          : row.assignedWard || row.designation || '—',
+    },
+    {
+      key: 'onboardingStatus',
+      label: 'Onboarding',
+      render: (row) => (
+        <Badge
+          theme="admin"
+          variant={row.onboardingStatus === 'PENDING' ? 'warning' : 'success'}
+        >
+          {row.onboardingStatus === 'PENDING' ? 'Pending Setup' : 'Completed'}
         </Badge>
       ),
     },
@@ -71,65 +108,124 @@ export function DepartmentHeadDashboardPage() {
     },
   ];
 
+  const activeDept = department || profile?.department;
+
   return (
     <div className="space-y-6">
       <Card theme="admin">
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <Badge theme="admin" variant="default">
-              Department Head Operations
+              <Building2 className="h-3.5 w-3.5" />
+              My Department • {activeDept?.code || 'HOD'}
             </Badge>
             <h2 className="mt-3 font-display text-3xl font-bold text-cmd-text">
-              {user?.fullName} — {profile?.department?.name || 'Department Lead'}
+              {user?.fullName} — {activeDept?.name || 'Unassigned Department'}
             </h2>
             <p className="mt-1 text-sm text-cmd-muted">
-              {profile?.designation || 'Chief of Department'} • Employee ID:{' '}
+              {profile?.designation || 'Head of Department'} •{' '}
+              {activeDept?.floor || 'Location pending'} • Employee ID:{' '}
               <span className="font-mono text-cmd-mint">
                 {profile?.employeeId || '—'}
               </span>
             </p>
+            {activeDept?.description && (
+              <p className="mt-1 text-xs text-cmd-muted">{activeDept.description}</p>
+            )}
           </div>
-          <Button
-            theme="admin"
-            variant="outline"
-            onClick={() => navigate('/profile')}
-          >
-            <UserCog className="h-4 w-4" />
-            Profile &amp; Security
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              theme="admin"
+              variant="primary"
+              onClick={() => navigate('/department-head/doctors')}
+            >
+              <UserPlus className="h-4 w-4" />
+              Add Doctor
+            </Button>
+            <Button
+              theme="admin"
+              variant="secondary"
+              onClick={() => navigate('/department-head/nurses')}
+            >
+              <UserPlus className="h-4 w-4" />
+              Add Nurse
+            </Button>
+            <Button
+              theme="admin"
+              variant="outline"
+              onClick={() => navigate('/department-head/credentials')}
+            >
+              <KeyRound className="h-4 w-4" />
+              Credentials
+            </Button>
+            <Button
+              theme="admin"
+              variant="outline"
+              onClick={() => navigate('/profile')}
+            >
+              <UserCog className="h-4 w-4" />
+              Profile
+            </Button>
+          </div>
         </div>
       </Card>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <StatCard
           theme="admin"
-          label="Assigned Department"
-          value={profile?.department?.name || 'Unassigned'}
-          subtext={profile?.department?.floor || 'Department location'}
-          icon={Building2}
+          label="Total Doctors"
+          value={loading ? '...' : stats?.totalDoctors ?? 0}
+          subtext={`${stats?.availableDoctors ?? 0} open for booking`}
+          icon={Stethoscope}
         />
         <StatCard
           theme="admin"
-          label="Directory Staff Count"
-          value={loading ? '...' : staffRows.length}
-          subtext="Live count from MongoDB User collection"
+          label="Total Nurses"
+          value={loading ? '...' : stats?.totalNurses ?? 0}
+          subtext={`${stats?.nursesOnRoster ?? 0} scheduled today`}
           icon={Users}
         />
         <StatCard
           theme="admin"
-          label="RBAC Permissions"
-          value={permissions.length}
-          subtext="Verified department-lead scopes"
-          icon={ShieldCheck}
+          label="Active Staff"
+          value={loading ? '...' : stats?.activeStaff ?? 0}
+          subtext="Enabled logins in department"
+          icon={CheckCircle2}
+        />
+        <StatCard
+          theme="admin"
+          label="Inactive Staff"
+          value={loading ? '...' : stats?.inactiveStaff ?? 0}
+          subtext="Suspended / deactivated accounts"
+          icon={UserX}
+        />
+        <StatCard
+          theme="admin"
+          label="Pending Onboarding"
+          value={loading ? '...' : stats?.pendingOnboarding ?? 0}
+          subtext="Awaiting first-login password change"
+          icon={KeyRound}
         />
       </div>
 
       <Card theme="admin">
-        <CardHeader>
-          <CardTitle theme="admin">Clinical &amp; Front-Desk Directory</CardTitle>
-          <CardDescription theme="admin">
-            Live clinical personnel overview fetched from MongoDB.
-          </CardDescription>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle theme="admin">
+              {activeDept?.name || 'Department'} Doctors &amp; Nurses
+            </CardTitle>
+            <CardDescription theme="admin">
+              Scoped strictly to your assigned department from MongoDB.
+            </CardDescription>
+          </div>
+          <Button
+            theme="admin"
+            variant="outline"
+            size="sm"
+            onClick={() => navigate('/department-head/directory')}
+          >
+            Open Full Directory
+          </Button>
         </CardHeader>
         <CardContent>
           <DataTable
@@ -142,7 +238,7 @@ export function DepartmentHeadDashboardPage() {
             onRetry={loadDirectory}
             searchValue={search}
             onSearchChange={setSearch}
-            searchPlaceholder="Filter clinical staff..."
+            searchPlaceholder="Filter department doctors and nurses..."
           />
         </CardContent>
       </Card>

@@ -6,6 +6,7 @@ const Department = require('../models/Department.model');
 const { ROLES } = require('../config/roles');
 const ApiError = require('../utils/ApiError');
 const { signAccessToken } = require('../utils/jwt');
+const { generateSequentialEmployeeId } = require('../utils/tempCredentials');
 const { recordAuditLog } = require('./audit.service');
 
 const ROLE_PERMISSIONS = Object.freeze({
@@ -44,6 +45,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     'staff:review_schedules',
     'department:monitor_workload',
     'users:read_department',
+    'department:onboard_staff',
+    'department:manage_credentials',
   ],
   [ROLES.ADMINISTRATOR]: [
     'command_center:read',
@@ -93,8 +96,11 @@ async function createRoleProfileForUser(user, payload = {}) {
   }
 
   if (user.role === ROLES.DOCTOR) {
+    const employeeId =
+      payload.employeeId || (await generateSequentialEmployeeId(Doctor, 'MS-DOC'));
     return Doctor.create({
       user: user._id,
+      employeeId,
       department: departmentId,
       specialization: payload.specialization || 'General Medicine',
       licenseNumber: payload.licenseNumber || undefined,
@@ -111,8 +117,13 @@ async function createRoleProfileForUser(user, payload = {}) {
     [ROLES.ADMINISTRATOR]: 'Hospital Administrator',
   };
 
+  const staffPrefix = user.role === ROLES.NURSE ? 'MS-NUR' : 'MS-STF';
+  const staffEmpId =
+    payload.employeeId || (await generateSequentialEmployeeId(Staff, staffPrefix));
+
   return Staff.create({
     user: user._id,
+    employeeId: staffEmpId,
     department: departmentId,
     designation: payload.designation || defaultDesignations[user.role] || 'Staff',
     assignedWard: payload.assignedWard || '',
@@ -234,6 +245,27 @@ async function loginUser({ email, password, role }, req) {
     throw new ApiError(
       403,
       `Your account is registered as "${user.role}", not "${role}". Please switch to the matching portal.`
+    );
+  }
+
+  if (
+    user.mustChangePassword &&
+    user.tempCredentialExpiresAt &&
+    new Date() > new Date(user.tempCredentialExpiresAt)
+  ) {
+    await recordAuditLog({
+      req,
+      actor: user._id,
+      actorRole: user.role,
+      action: 'AUTH_LOGIN_TEMP_EXPIRED',
+      resourceType: 'User',
+      resourceId: user._id,
+      status: 'FAILURE',
+      metadata: { reason: 'Temporary credential expired' },
+    });
+    throw new ApiError(
+      403,
+      'Your temporary onboarding password has expired. Please contact your Department Head or Administrator to issue a new credential.'
     );
   }
 
@@ -362,7 +394,21 @@ async function changeUserPassword(userId, { currentPassword, newPassword }, req)
     throw new ApiError(400, 'Current password is incorrect');
   }
 
+  if (user.mustChangePassword && newPassword === currentPassword) {
+    throw new ApiError(
+      400,
+      'New password must be different from your temporary password'
+    );
+  }
+
   user.passwordHash = await User.hashPassword(newPassword);
+  user.mustChangePassword = false;
+  user.onboardingStatus = 'COMPLETED';
+  user.passwordChangedAt = new Date();
+  if (user.tempCredentialIssuedAt && !user.tempCredentialUsedAt) {
+    user.tempCredentialUsedAt = new Date();
+  }
+  user.tempCredentialExpiresAt = null;
   await user.save();
 
   await recordAuditLog({
@@ -374,6 +420,8 @@ async function changeUserPassword(userId, { currentPassword, newPassword }, req)
     resourceId: user._id,
     status: 'SUCCESS',
   });
+
+  return getCurrentSession(user);
 }
 
 module.exports = {

@@ -4,18 +4,23 @@ const usersService = require('../services/users.service');
 const auditService = require('../services/audit.service');
 
 const getUsers = asyncHandler(async (req, res) => {
-  const result = await usersService.listUsers(req.query);
+  const result = await usersService.listUsers(req.query, req.user);
   return ApiResponse.ok(res, result.items, 'Users retrieved', result.meta);
 });
 
 const getUserById = asyncHandler(async (req, res) => {
-  const result = await usersService.getUserDetailsById(req.params.id);
+  const result = await usersService.getUserDetailsById(req.params.id, req.user);
   return ApiResponse.ok(res, result, 'User details retrieved');
 });
 
 const createUser = asyncHandler(async (req, res) => {
   const result = await usersService.createUserByAdmin(req.body, req);
   return ApiResponse.created(res, result, 'User account created successfully');
+});
+
+const updateUser = asyncHandler(async (req, res) => {
+  const result = await usersService.updateUserByAdmin(req.params.id, req.body, req);
+  return ApiResponse.ok(res, result, 'User updated successfully');
 });
 
 const patchUserStatus = asyncHandler(async (req, res) => {
@@ -41,6 +46,7 @@ module.exports = {
   getUsers,
   getUserById,
   createUser,
+  updateUser,
   patchUserStatus,
   getDepartments,
   getAuditLogs,

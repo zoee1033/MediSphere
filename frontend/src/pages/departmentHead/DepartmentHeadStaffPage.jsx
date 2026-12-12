@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Users } from 'lucide-react';
-import { fetchUsers } from '../../services/usersService';
-import { fetchShifts } from '../../services/operationsService';
+import { fetchDepartmentStaffDirectory } from '../../services/departmentStaffService';
 import {
   Badge,
   Card,
@@ -13,8 +12,8 @@ import {
 } from '../../components/ui';
 
 export function DepartmentHeadStaffPage() {
+  const [department, setDepartment] = useState(null);
   const [staff, setStaff] = useState([]);
-  const [shifts, setShifts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -22,18 +21,11 @@ export function DepartmentHeadStaffPage() {
     setLoading(true);
     setError(null);
     try {
-      const [uRes, sRes] = await Promise.all([
-        fetchUsers({ limit: 100 }),
-        fetchShifts(),
-      ]);
-      setStaff(
-        (uRes.data || []).filter((u) =>
-          ['doctor', 'nurse', 'receptionist'].includes(u.role)
-        )
-      );
-      setShifts(sRes.data || []);
+      const res = await fetchDepartmentStaffDirectory();
+      setDepartment(res.data?.department || null);
+      setStaff(res.data?.items || []);
     } catch (err) {
-      setError(err.message || 'Unable to load staff availability.');
+      setError(err.message || 'Unable to load department staff availability.');
     } finally {
       setLoading(false);
     }
@@ -43,37 +35,60 @@ export function DepartmentHeadStaffPage() {
     loadStaff();
   }, [loadStaff]);
 
-  const activeShiftUserIds = new Set(
-    shifts
-      .filter((s) => ['ACTIVE', 'SCHEDULED'].includes(s.status))
-      .map((s) => String(s.staffUser?._id || s.staffUser))
-  );
-
   const columns = [
-    { key: 'fullName', label: 'Clinician / Staff' },
-    { key: 'email', label: 'Email' },
+    { key: 'fullName', label: 'Clinician / Nurse' },
+    {
+      key: 'employeeId',
+      label: 'Employee ID',
+      render: (r) => (
+        <span className="font-mono text-xs text-cmd-mint">{r.employeeId}</span>
+      ),
+    },
     {
       key: 'role',
       label: 'Role',
       render: (r) => (
-        <Badge theme="admin" variant="info">
+        <Badge theme="admin" variant={r.role === 'doctor' ? 'info' : 'default'}>
           {r.role}
         </Badge>
       ),
     },
     {
-      key: 'onShift',
-      label: 'Shift Availability',
-      render: (r) => (
-        <Badge
-          theme="admin"
-          variant={activeShiftUserIds.has(String(r._id)) ? 'success' : 'neutral'}
-        >
-          {activeShiftUserIds.has(String(r._id))
-            ? 'Scheduled / Active'
-            : 'Off Roster'}
-        </Badge>
-      ),
+      key: 'availability',
+      label: 'Clinical / Shift Availability',
+      render: (r) => {
+        if (!r.isActive) {
+          return (
+            <Badge theme="admin" variant="danger">
+              Account Inactive
+            </Badge>
+          );
+        }
+        if (r.activeShift) {
+          return (
+            <Badge theme="admin" variant="success">
+              {r.activeShift.shiftType} ({r.activeShift.startTime}–{r.activeShift.endTime})
+            </Badge>
+          );
+        }
+        if (r.role === 'doctor') {
+          return (
+            <Badge
+              theme="admin"
+              variant={r.isAvailableForBooking ? 'success' : 'warning'}
+            >
+              {r.isAvailableForBooking
+                ? `Booking Open (${r.workingDaysCount || 6}d/wk)`
+                : 'Booking Paused'}
+            </Badge>
+          );
+        }
+        return (
+          <Badge theme="admin" variant="neutral">
+            Prefers {r.shiftPreference || 'ROTATIONAL'}
+          </Badge>
+        );
+      },
     },
   ];
 
@@ -82,14 +97,14 @@ export function DepartmentHeadStaffPage() {
       <CardHeader>
         <Badge theme="admin" variant="default">
           <Users className="h-3.5 w-3.5" />
-          Clinical Coverage
+          {department ? `${department.name} Coverage` : 'Clinical Coverage'}
         </Badge>
         <CardTitle theme="admin" className="mt-2 text-2xl">
           Doctor &amp; Nurse Availability
         </CardTitle>
         <CardDescription theme="admin">
-          Live clinician roster status cross-referenced with active shift
-          assignments.
+          Live shift and booking availability strictly for{' '}
+          {department?.name || 'your department'}.
         </CardDescription>
       </CardHeader>
       <CardContent>

@@ -10,6 +10,11 @@ export async function createUser(payload) {
   return response.data;
 }
 
+export async function updateUser(userId, payload) {
+  const response = await api.patch(`/users/${userId}`, payload);
+  return response.data;
+}
+
 export async function updateUserStatus(userId, payload) {
   const response = await api.patch(`/users/${userId}/status`, payload);
   return response.data;

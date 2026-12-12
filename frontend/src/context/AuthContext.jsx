@@ -12,6 +12,7 @@ import {
 } from '../services/api';
 import { disconnectSocket } from '../services/socketService';
 import {
+  changePasswordRequest,
   fetchMeRequest,
   loginRequest,
   logoutRequest,
@@ -95,6 +96,18 @@ export function AuthProvider({ children }) {
     [applySessionPayload]
   );
 
+  const changePasswordAndRefresh = useCallback(
+    async (payload) => {
+      const response = await changePasswordRequest(payload);
+      if (response?.data?.user) {
+        applySessionPayload(response.data);
+        return response.data;
+      }
+      return refreshProfile();
+    },
+    [applySessionPayload, refreshProfile]
+  );
+
   const logout = useCallback(async () => {
     try {
       if (getStoredToken()) {
@@ -113,10 +126,12 @@ export function AuthProvider({ children }) {
     profile,
     permissions,
     isAuthenticated: Boolean(user),
+    mustChangePassword: Boolean(user?.mustChangePassword),
     loading,
     login,
     registerPatient,
     updateProfile,
+    changePasswordAndRefresh,
     refreshProfile,
     logout,
   };

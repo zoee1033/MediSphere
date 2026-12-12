@@ -2,13 +2,14 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Plus, Power, Users } from 'lucide-react';
+import { Building2, Pencil, Plus, Power, Users } from 'lucide-react';
 import { ROLE_DEFINITIONS, ROLES } from '../config/roles';
 import { useAuth } from '../context/AuthContext';
 import {
   createUser,
   fetchDepartments,
   fetchUsers,
+  updateUser,
   updateUserStatus,
 } from '../services/usersService';
 import {
@@ -26,23 +27,41 @@ import {
   Select,
 } from '../components/ui';
 
-const createUserSchema = z.object({
+const createUserSchema = z
+  .object({
+    fullName: z.string().trim().min(2, 'Full name is required').max(120),
+    email: z.string().trim().email('Valid email is required'),
+    password: z.string().min(8, 'Password must be at least 8 characters'),
+    phone: z.string().trim().max(30).optional().default(''),
+    role: z.enum([
+      'patient',
+      'doctor',
+      'nurse',
+      'receptionist',
+      'department_head',
+      'administrator',
+    ]),
+    departmentId: z.string().optional().default(''),
+    specialization: z.string().trim().optional().default(''),
+    designation: z.string().trim().optional().default(''),
+    assignedWard: z.string().trim().optional().default(''),
+  })
+  .superRefine((vals, ctx) => {
+    if (vals.role === 'department_head' && !vals.departmentId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['departmentId'],
+        message: 'Select a department for this Department Head',
+      });
+    }
+  });
+
+const editUserSchema = z.object({
   fullName: z.string().trim().min(2, 'Full name is required').max(120),
-  email: z.string().trim().email('Valid email is required'),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
   phone: z.string().trim().max(30).optional().default(''),
-  role: z.enum([
-    'patient',
-    'doctor',
-    'nurse',
-    'receptionist',
-    'department_head',
-    'administrator',
-  ]),
   departmentId: z.string().optional().default(''),
-  specialization: z.string().trim().optional().default(''),
-  designation: z.string().trim().optional().default(''),
-  assignedWard: z.string().trim().optional().default(''),
+  designation: z.string().trim().max(120).optional().default(''),
+  assignedWard: z.string().trim().max(80).optional().default(''),
 });
 
 export function AdminUsersPage() {
@@ -61,6 +80,8 @@ export function AdminUsersPage() {
 
   const [createOpen, setCreateOpen] = useState(false);
   const [createError, setCreateError] = useState('');
+  const [editTarget, setEditTarget] = useState(null);
+  const [editError, setEditError] = useState('');
   const [statusTarget, setStatusTarget] = useState(null);
   const [statusUpdating, setStatusUpdating] = useState(false);
 
@@ -77,9 +98,25 @@ export function AdminUsersPage() {
       email: '',
       password: '',
       phone: '',
-      role: 'doctor',
+      role: 'department_head',
       departmentId: '',
       specialization: '',
+      designation: '',
+      assignedWard: '',
+    },
+  });
+
+  const {
+    register: registerEdit,
+    handleSubmit: handleEditSubmit,
+    reset: resetEdit,
+    formState: { errors: editErrors, isSubmitting: editSubmitting },
+  } = useForm({
+    resolver: zodResolver(editUserSchema),
+    defaultValues: {
+      fullName: '',
+      phone: '',
+      departmentId: '',
       designation: '',
       assignedWard: '',
     },
@@ -142,6 +179,47 @@ export function AdminUsersPage() {
     }
   };
 
+  const openEditModal = (row) => {
+    setEditError('');
+    setEditTarget(row);
+    resetEdit({
+      fullName: row.fullName || '',
+      phone: row.phone || '',
+      departmentId: row.department?._id || '',
+      designation: row.designation || '',
+      assignedWard: row.assignedWard || '',
+    });
+  };
+
+  const onEditSubmit = async (values) => {
+    if (!editTarget) return;
+    setEditError('');
+    if (editTarget.role === ROLES.DEPARTMENT_HEAD && !values.departmentId) {
+      setEditError('Department Head must remain assigned to a department.');
+      return;
+    }
+    try {
+      await updateUser(editTarget._id, {
+        fullName: values.fullName,
+        phone: values.phone,
+        departmentId:
+          editTarget.role !== ROLES.PATIENT ? values.departmentId || null : undefined,
+        designation:
+          ![ROLES.PATIENT, ROLES.DOCTOR].includes(editTarget.role)
+            ? values.designation
+            : undefined,
+        assignedWard:
+          ![ROLES.PATIENT, ROLES.DOCTOR].includes(editTarget.role)
+            ? values.assignedWard
+            : undefined,
+      });
+      setEditTarget(null);
+      loadUsers();
+    } catch (err) {
+      setEditError(err.message || 'Failed to update user.');
+    }
+  };
+
   const handleConfirmStatusChange = async () => {
     if (!statusTarget) return;
     setStatusUpdating(true);
@@ -174,6 +252,31 @@ export function AdminUsersPage() {
       ),
     },
     {
+      key: 'department',
+      label: 'Department',
+      render: (row) =>
+        row.department ? (
+          <span className="inline-flex items-center gap-1 text-xs text-cmd-text">
+            <Building2 className="h-3 w-3 text-cmd-mint" />
+            {row.department.name} ({row.department.code})
+          </span>
+        ) : (
+          <span className="text-xs text-cmd-muted">—</span>
+        ),
+    },
+    {
+      key: 'onboardingStatus',
+      label: 'Onboarding',
+      render: (row) => (
+        <Badge
+          theme="admin"
+          variant={row.onboardingStatus === 'PENDING' ? 'warning' : 'neutral'}
+        >
+          {row.onboardingStatus === 'PENDING' ? 'Pending Setup' : 'Completed'}
+        </Badge>
+      ),
+    },
+    {
       key: 'isActive',
       label: 'Status',
       render: (row) => (
@@ -188,16 +291,27 @@ export function AdminUsersPage() {
       render: (row) => {
         const isSelf = String(row._id) === String(currentUser?._id);
         return (
-          <Button
-            theme="admin"
-            size="sm"
-            variant={row.isActive ? 'outline' : 'secondary'}
-            disabled={isSelf}
-            onClick={() => setStatusTarget(row)}
-          >
-            <Power className="h-3.5 w-3.5" />
-            {row.isActive ? 'Deactivate' : 'Activate'}
-          </Button>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              theme="admin"
+              size="sm"
+              variant="outline"
+              onClick={() => openEditModal(row)}
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              Edit
+            </Button>
+            <Button
+              theme="admin"
+              size="sm"
+              variant={row.isActive ? 'outline' : 'secondary'}
+              disabled={isSelf}
+              onClick={() => setStatusTarget(row)}
+            >
+              <Power className="h-3.5 w-3.5" />
+              {row.isActive ? 'Deactivate' : 'Activate'}
+            </Button>
+          </div>
         );
       },
     },
@@ -213,24 +327,39 @@ export function AdminUsersPage() {
               Role-Based Access Control
             </Badge>
             <CardTitle theme="admin" className="mt-2 text-2xl">
-              Hospital Users &amp; Account Provisioning
+              Hospital Users &amp; Department Head Assignment
             </CardTitle>
             <CardDescription theme="admin">
-              Provision Doctors, Nurses, Receptionists, Department Heads, and
-              Administrators with verified bcrypt credentials.
+              Create and assign Department Heads, Doctors, Nurses, Receptionists,
+              and Administrators with verified bcrypt credentials.
             </CardDescription>
           </div>
-          <Button
-            theme="admin"
-            variant="primary"
-            onClick={() => {
-              setCreateError('');
-              setCreateOpen(true);
-            }}
-          >
-            <Plus className="h-4 w-4" />
-            Provision User
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              theme="admin"
+              variant={roleFilter === 'department_head' ? 'secondary' : 'outline'}
+              onClick={() => {
+                setPage(1);
+                setRoleFilter((prev) =>
+                  prev === 'department_head' ? '' : 'department_head'
+                );
+              }}
+            >
+              <Building2 className="h-4 w-4" />
+              Department Heads
+            </Button>
+            <Button
+              theme="admin"
+              variant="primary"
+              onClick={() => {
+                setCreateError('');
+                setCreateOpen(true);
+              }}
+            >
+              <Plus className="h-4 w-4" />
+              Provision User
+            </Button>
+          </div>
         </CardHeader>
 
         <CardContent>
@@ -282,7 +411,7 @@ export function AdminUsersPage() {
         onClose={() => setCreateOpen(false)}
         theme="admin"
         title="Provision Hospital Account"
-        description="Creates a User account and linked role profile in MongoDB."
+        description="Creates a User account, links department assignment, and updates Department Head ownership when applicable."
       >
         <form onSubmit={handleSubmit(onCreateSubmit)} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
@@ -329,8 +458,14 @@ export function AdminUsersPage() {
             {watchedRole !== ROLES.PATIENT && (
               <Select
                 theme="admin"
-                label="Department"
-                placeholder="Select department (optional)"
+                label="Assigned Department"
+                required={watchedRole === ROLES.DEPARTMENT_HEAD}
+                placeholder={
+                  watchedRole === ROLES.DEPARTMENT_HEAD
+                    ? 'Select department (required)'
+                    : 'Select department (optional)'
+                }
+                error={errors.departmentId?.message}
                 options={departments.map((d) => ({
                   value: d._id,
                   label: `${d.name} (${d.code})`,
@@ -354,7 +489,11 @@ export function AdminUsersPage() {
               <Input
                 theme="admin"
                 label="Designation"
-                placeholder="e.g. Charge Nurse"
+                placeholder={
+                  watchedRole === ROLES.DEPARTMENT_HEAD
+                    ? 'e.g. Chief of Cardiology'
+                    : 'e.g. Charge Nurse'
+                }
                 {...register('designation')}
               />
               <Input
@@ -387,6 +526,86 @@ export function AdminUsersPage() {
               loading={isSubmitting}
             >
               Create Account
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(editTarget)}
+        onClose={() => setEditTarget(null)}
+        theme="admin"
+        title={`Update ${editTarget?.fullName || 'Account'}`}
+        description="Update profile details or reassign department ownership."
+      >
+        <form onSubmit={handleEditSubmit(onEditSubmit)} className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input
+              theme="admin"
+              label="Full Name"
+              required
+              error={editErrors.fullName?.message}
+              {...registerEdit('fullName')}
+            />
+            <Input
+              theme="admin"
+              label="Phone"
+              error={editErrors.phone?.message}
+              {...registerEdit('phone')}
+            />
+          </div>
+
+          {editTarget?.role !== ROLES.PATIENT && (
+            <Select
+              theme="admin"
+              label="Assigned Department"
+              required={editTarget?.role === ROLES.DEPARTMENT_HEAD}
+              placeholder="Select department"
+              options={departments.map((d) => ({
+                value: d._id,
+                label: `${d.name} (${d.code})`,
+              }))}
+              {...registerEdit('departmentId')}
+            />
+          )}
+
+          {editTarget &&
+            ![ROLES.PATIENT, ROLES.DOCTOR].includes(editTarget.role) && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Input
+                  theme="admin"
+                  label="Designation"
+                  {...registerEdit('designation')}
+                />
+                <Input
+                  theme="admin"
+                  label="Assigned Ward"
+                  {...registerEdit('assignedWard')}
+                />
+              </div>
+            )}
+
+          {editError && (
+            <p className="rounded-xl border border-red-500/40 bg-red-950/40 p-3 text-xs text-red-200">
+              {editError}
+            </p>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              theme="admin"
+              variant="outline"
+              onClick={() => setEditTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              theme="admin"
+              variant="primary"
+              loading={editSubmitting}
+            >
+              Save Changes
             </Button>
           </div>
         </form>

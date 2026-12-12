@@ -25,6 +25,7 @@ import {
   CalendarClock,
   ListChecks,
   FileUp,
+  KeyRound,
 } from 'lucide-react';
 
 export const ROLES = {
@@ -177,7 +178,11 @@ const NAV_BY_ROLE = {
   ],
   [ROLES.DEPARTMENT_HEAD]: [
     { label: 'Department Overview', to: '/department-head/dashboard', icon: LayoutDashboard },
-    { label: 'Staff Availability', to: '/department-head/staff', icon: Users },
+    { label: 'Manage Doctors', to: '/department-head/doctors', icon: Stethoscope },
+    { label: 'Manage Nurses', to: '/department-head/nurses', icon: HeartPulse },
+    { label: 'Staff Credentials', to: '/department-head/credentials', icon: KeyRound },
+    { label: 'Staff Directory', to: '/department-head/directory', icon: Users },
+    { label: 'Staff Availability', to: '/department-head/staff', icon: Clock },
     { label: 'Workload & Demand', to: '/department-head/workload', icon: BarChart3 },
     { label: 'Schedule Review', to: '/department-head/schedules', icon: CalendarDays },
     { label: 'Department Reports', to: '/department-head/reports', icon: ClipboardCheck },
